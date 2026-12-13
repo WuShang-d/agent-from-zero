@@ -44,14 +44,24 @@ def agent_loop(messages: list):
             if block.type == "tool_use":
                 print(f"\033[33m$ {block.input['command']}\033[0m")
                 
-                command = block.input["command"]
+                try:
+                    command = block.input["command"]
+                except KeyError:
+                    content = f"Error: Missing required parameter 'command'."
+                    results.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": content,
+                    })
+                    break
+                
                 if isinstance(command, str):
                     output = run_bash(command)
                     print(output[:200])
                     results.append({
-                                        "type": "tool_result",
-                                        "tool_use_id": block.id,
-                                        "content": output,
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": output,
                     })
                 else:
                     raise TypeError("command must be a string")
