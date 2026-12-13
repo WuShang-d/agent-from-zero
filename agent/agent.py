@@ -25,7 +25,7 @@ client = Anthropic(base_url=os.getenv("ANTHROPIC_BASE_URL"))
 MODEL = os.environ["MODEL_ID"]
 SYSTEM = f"You are a coding agent at {os.getcwd()}. Use tools to solve tasks."
 
-from tools.tools import TOOLS, run_bash
+from tools.tools import TOOLS, TOOL_HANDLERS
 
 def agent_loop(messages: list):
     while True:
@@ -42,28 +42,13 @@ def agent_loop(messages: list):
         results = []
         for block in response.content:
             if block.type == "tool_use":
-                print(f"\033[33m$ {block.input['command']}\033[0m")
-                
-                try:
-                    command = block.input["command"]
-                except KeyError:
-                    content = f"Error: Missing required parameter 'command'."
-                    results.append({
-                        "type": "tool_result",
-                        "tool_use_id": block.id,
-                        "content": content,
-                    })
-                    break
-                
-                if isinstance(command, str):
-                    output = run_bash(command)
-                    print(output[:200])
-                    results.append({
-                        "type": "tool_result",
-                        "tool_use_id": block.id,
-                        "content": output,
-                    })
-                else:
-                    raise TypeError("command must be a string")
+                print(f"\033[33m> {block.name}\033[0m")
+                handler = TOOL_HANDLERS.get(block.name)
+                output = handler(**block.input) if handler else f"Unknown: {block.name}"
+                results.append({
+                    "type": "tool_result", 
+                    "tool_use_id": block.id,
+                    "content": output,
+                })
         
         messages.append({"role": "user", "content": results})
