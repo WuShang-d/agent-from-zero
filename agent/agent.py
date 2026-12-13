@@ -29,10 +29,30 @@ from tools.tools import TOOLS, TOOL_HANDLERS
 
 def agent_loop(messages: list):
     while True:
-        response = client.messages.create(
-            model=MODEL, system=SYSTEM, messages=messages,
-            tools=TOOLS, max_tokens=8000,
-        )
+        with client.messages.stream(
+            model=MODEL,
+            system=SYSTEM,
+            messages=messages,
+            tools=TOOLS,
+            max_tokens=8000,
+        ) as stream:
+            for event in stream:
+                if event.type == "content_block_delta":
+                    delta = event.delta
+
+                    if delta.type == "text_delta":
+                        print(delta.text, end="", flush=True)
+
+                    elif delta.type == "thinking_delta":
+                        print(
+                            f"\033[90m{delta.thinking}\033[0m",
+                            end="",
+                            flush=True,
+                        )
+
+            response = stream.get_final_message()
+
+        print()
         
         messages.append({"role": "assistant", "content": response.content})
         
