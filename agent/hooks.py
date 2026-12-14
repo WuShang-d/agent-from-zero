@@ -14,7 +14,7 @@ from agent.permission import permission_reason
 
 def context_inject_hook(query: str) -> str | None:
     """Log where the prompt will run. Returning None leaves the prompt intact."""
-    print(f"\033[90m[HOOK] UserPromptSubmit: working in {workdir()}\033[0m")
+    print(f"\033[35m[HOOK] UserPromptSubmit: working in {workdir()}\033[0m")
     return None
 
 
@@ -24,14 +24,14 @@ def permission_hook(block) -> str | None:
 
 
 def log_hook(block) -> str | None:
-    print(f"\033[90m[HOOK] PreToolUse: {block.name}\033[0m")
+    print(f"\033[35m[HOOK] PreToolUse: {block.name}\033[0m")
     return None
 
 
 def large_output_hook(block, output) -> None:
     size = len(str(output))
     if size > 100_000:
-        print(f"\033[90m[HOOK] PostToolUse: ⚠ {size} chars from {block.name}\033[0m")
+        print(f"\033[35m[HOOK] PostToolUse: ⚠ {size} chars from {block.name}\033[0m")
     return None
 
 
@@ -50,7 +50,7 @@ def summary_hook(messages: list) -> str | None:
         if not isinstance(content, list):
             continue
         tool_count += sum(1 for block in content if _block_type(block) == "tool_result")
-    print(f"\033[90m[HOOK] Stop: session used {tool_count} tool calls\033[0m")
+    print(f"\033[35m[HOOK] Stop: session used {tool_count} tool calls\033[0m")
     return None
 
 
