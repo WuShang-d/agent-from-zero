@@ -1,5 +1,3 @@
-import os
-
 try:
     import readline
     # macOS 的 libedit 在处理中文输入时有退格问题，这四行修复它
@@ -10,25 +8,18 @@ try:
 except ImportError:
     pass
 
-from anthropic import Anthropic
-from dotenv import load_dotenv
-from pathlib import Path
-
 from agent.hooks import register_default_hooks
+from agent.llm import MODEL, client
+from agent.subagent import spawn_subagent
 from environment import workdir
 from environment.hook import trigger_hooks
 from tools.tools import TOOLS, TOOL_HANDLERS
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-
-load_dotenv(ROOT_DIR / ".env", override=True)
-
-if os.getenv("ANTHROPIC_BASE_URL"):
-    os.environ.pop("ANTHROPIC_AUTH_TOKEN", None)
-
-client = Anthropic(base_url=os.getenv("ANTHROPIC_BASE_URL"))
-MODEL = os.environ["MODEL_ID"]
 SYSTEM = f"You are a coding agent at {workdir()}. Use tools to solve tasks."
+
+# ``task`` is bound here, not in ``tools/``: its handler runs a nested agent
+# loop, and only the agent layer may depend on the model client.
+TOOL_HANDLERS["task"] = spawn_subagent
 
 register_default_hooks()
 

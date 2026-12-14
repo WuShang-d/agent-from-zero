@@ -15,6 +15,10 @@ Agent 通过 `tools/` 调用工具；Shell 和文件读写的实际操作放在 
 - `agent.py`：`agent_loop()` 负责模型流式输出、收集 `tool_use` 块、执行工具并回填 `tool_result`。
 
   循环内还带一个教学版的 **nag reminder**：`rounds_since_todo` 统计连续多少轮没有调用 `todo_write`，达到 `NAG_AFTER_ROUNDS`（3）时，在下一次模型调用前追加一条 `{"role": "user", "content": "<reminder>Update your todos.</reminder>"}` 并清零。真实的 Claude Code 没有固定轮数逻辑，这里只为演示机制。
+- `llm.py`：`client` 与 `MODEL`。放在独立模块里，主循环和子 Agent 共用同一份配置，同时避免 `agent/subagent.py` 反向导入 `agent/agent.py` 造成循环导入。
+- `subagent.py`：`task` 工具的实现。`spawn_subagent()` 用 `description` 构造全新的 `messages[]`，跑最多 `MAX_ROUNDS`（30）轮 `client.messages.create()`，只把最后一轮的文本块经 `extract_text()` 拼成结论返回。`SUB_TOOLS` 从 `BASE_TOOLS` 中筛出 bash、read_file、write_file、edit_file、glob 五个工具。`task` 不在其中，所以子 Agent 不能再委派；`todo_write` 和 `change_workdir` 也不在其中，因为 `CURRENT_TODOS` 和主 Agent 的工作目录都属于进程级状态，被子 Agent 覆盖会打断主循环。子 Agent 仍然走同一套 `PreToolUse` / `PostToolUse`——上下文隔离不等于权限隔离。
+
+  `task` 的处理函数在 `agent.py` 导入时绑定到 `TOOL_HANDLERS`，dispatch 机制不变。
 - `permission.py`：工具执行前的三道闸门。`check_deny_list()` 硬拒绝灾难性命令；`PERMISSION_RULES` + `check_rules()` 判断哪些调用需要询问用户；`ask_user()` 暂停等待 y/N；`permission_reason(block)` 返回拒绝原因或 `None`，`check_permission(block)` 是它的布尔形式。
 
 字符串匹配不是可靠的安全边界，命令变体和 shell 展开可以绕过，这里展示的是机制而非沙箱。

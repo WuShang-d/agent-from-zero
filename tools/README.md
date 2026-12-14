@@ -12,10 +12,14 @@
 
 ## 实现
 
-- `tools.py`：`TOOLS` 是发给模型的工具定义，`TOOL_HANDLERS` 把工具名映射到处理函数。
+- `tools.py`：`BASE_TOOLS` / `BASE_HANDLERS` 是主 Agent 和子 Agent 共用的工具集（bash、文件、glob、change_workdir、todo_write）。主 Agent 的 `TOOLS` 在此基础上追加 `task`，`TOOL_HANDLERS` 把工具名映射到处理函数。
 - `run_tools.py`：只做绑定，把工具名指向 `environment/` 中的操作函数（如 `run_read → environment.read_file`），不包含执行逻辑，也不持有工作目录。
 - `todo.py`：`todo_write` 工具。`CURRENT_TODOS` 保存当前会话的任务列表（仅进程内存，不落盘），`run_todo_write()` 接收完整列表并打印带状态图标的进度。它不给 Agent 增加执行能力，增加的是规划能力。
 
 `todo_write` 不访问 `environment/`：它管理的是模型自己的计划，不是环境状态。
+
+`task` 只有定义在这里，没有对应处理函数：它的实现是一层嵌套 Agent 循环，需要模型 client，只能由 `agent/` 绑定（见 `agent/subagent.py`），否则 `tools/` 会反过来依赖 `agent/`。
+
+`TOOL_HANDLERS` 是 `BASE_HANDLERS` 的副本，不是同一个对象。`agent/agent.py` 导入时会把 `task` 写进 `TOOL_HANDLERS`；`BASE_HANDLERS` 保持无 `task`，子 Agent 因此无法递归委派。
 
 等有实际需求时再扩展，不预先建立插件系统或工具基类。

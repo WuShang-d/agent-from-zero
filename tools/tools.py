@@ -1,3 +1,14 @@
+"""Tool definitions for the main agent, plus the base set the subagent reuses.
+
+``BASE_TOOLS`` / ``BASE_HANDLERS`` are everything the main agent and a subagent
+have in common. The main agent's ``TOOLS`` adds ``task``; the subagent gets
+``BASE_TOOLS`` only, which is what keeps it from spawning further subagents.
+
+No handlers are listed here for ``task``: its implementation is a nested agent
+loop, so the agent layer binds it (see ``agent/agent.py``) instead of this
+module reaching back into ``agent/``.
+"""
+
 from anthropic.types import ToolParam
 
 from tools.run_tools import (
@@ -10,7 +21,7 @@ from tools.run_tools import (
 )
 from tools.todo import run_todo_write
 
-TOOLS: list[ToolParam] = [
+BASE_TOOLS: list[ToolParam] = [
     {"name": "bash", "description": "Run a shell command.",
      "input_schema": {"type": "object", "properties": {"command": {"type": "string"}}, "required": ["command"]}},
     {"name": "read_file", "description": "Read file contents.",
@@ -73,8 +84,35 @@ TOOLS: list[ToolParam] = [
     },
 ]
 
-TOOL_HANDLERS = {
+BASE_HANDLERS = {
     "bash": run_bash, "read_file": run_read, "write_file": run_write,
     "edit_file": run_edit, "glob": run_glob, "change_workdir": run_change_workdir,
     "todo_write": run_todo_write,
 }
+
+# A copy, not the same object: the agent layer adds ``task`` to the model-facing
+# map at import time, and ``BASE_HANDLERS`` must stay free of it so a subagent
+# cannot spawn another subagent.
+TOOL_HANDLERS = dict(BASE_HANDLERS)
+
+TASK_TOOL: ToolParam = {
+    "name": "task",
+    "description": (
+        "Launch a subagent to handle a complex subtask. Returns only the final "
+        "conclusion, not the subagent's tool transcript. The subagent starts "
+        "with an empty context and cannot delegate further."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "description": {
+                "type": "string",
+                "description": "The task to delegate, including all context it needs.",
+            }
+        },
+        "required": ["description"],
+        "additionalProperties": False,
+    },
+}
+
+TOOLS: list[ToolParam] = [*BASE_TOOLS, TASK_TOOL]
