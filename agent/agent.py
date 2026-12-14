@@ -8,10 +8,17 @@ try:
 except ImportError:
     pass
 
+from agent.compact import (
+    CompactCircuitBreaker,
+    compact_history,
+    is_prompt_too_long,
+    reactive_compact,
+)
 from agent.hooks import register_default_hooks
 from agent.llm import MODEL, client
 from agent.subagent import spawn_subagent
 from environment import workdir
+from environment.context import estimate_token_count, preprocess_context
 from environment.hook import trigger_hooks
 from tools.skills import list_skills
 from tools.tools import TOOLS, TOOL_HANDLERS
@@ -42,9 +49,28 @@ register_default_hooks()
 NAG_AFTER_ROUNDS = 3
 rounds_since_todo = 0
 
+# Summarize once the estimated context passes this size. Every check is free
+# until it trips, so the threshold can be conservative.
+COMPACT_THRESHOLD_TOKENS = 40_000
+MAX_REACTIVE_RETRIES = 1
+
+
+def compact_with_breaker(messages: list, breaker: CompactCircuitBreaker) -> list:
+    """Summarize when possible; on failure fall back to the free layers only."""
+    if breaker.open:
+        return messages
+    try:
+        return compact_history(messages)
+    except Exception as exc:
+        print(f"\033[31m[compact] skipped: {exc}\033[0m")
+        return messages
+
 
 def agent_loop(messages: list):
     global rounds_since_todo
+
+    breaker = CompactCircuitBreaker()
+    reactive_retries = 0
 
     while True:
         if rounds_since_todo >= NAG_AFTER_ROUNDS and messages:
@@ -54,28 +80,46 @@ def agent_loop(messages: list):
             })
             rounds_since_todo = 0
 
-        with client.messages.stream(
-            model=MODEL,
-            system=SYSTEM,
-            messages=messages,
-            tools=TOOLS,
-            max_tokens=8000,
-        ) as stream:
-            for event in stream:
-                if event.type == "content_block_delta":
-                    delta = event.delta
+        # Free layers every round; the summary only when the budget still trips.
+        preprocess_context(messages)
 
-                    if delta.type == "text_delta":
-                        print(delta.text, end="", flush=True)
+        if estimate_token_count(messages) > COMPACT_THRESHOLD_TOKENS:
+            messages[:] = compact_with_breaker(messages, breaker)
 
-                    elif delta.type == "thinking_delta":
-                        print(
-                            f"\033[90m{delta.thinking}\033[0m",
-                            end="",
-                            flush=True,
-                        )
+        try:
+            with client.messages.stream(
+                model=MODEL,
+                system=SYSTEM,
+                messages=messages,
+                tools=TOOLS,
+                max_tokens=8000,
+            ) as stream:
+                for event in stream:
+                    if event.type == "content_block_delta":
+                        delta = event.delta
 
-            response = stream.get_final_message()
+                        if delta.type == "text_delta":
+                            print(delta.text, end="", flush=True)
+
+                        elif delta.type == "thinking_delta":
+                            print(
+                                f"\033[90m{delta.thinking}\033[0m",
+                                end="",
+                                flush=True,
+                            )
+
+                response = stream.get_final_message()
+        except Exception as exc:
+            if not is_prompt_too_long(exc):
+                raise
+            if reactive_retries >= MAX_REACTIVE_RETRIES:
+                raise
+            print("\033[31m[compact] prompt too long, compacting reactively\033[0m")
+            messages[:] = reactive_compact(messages) if not breaker.open else messages
+            reactive_retries += 1
+            continue
+
+        reactive_retries = 0
 
         print()
         
@@ -90,6 +134,7 @@ def agent_loop(messages: list):
 
         results = []
         used_todo = False
+        compacted = False
         for block in response.content:
             if block.type != "tool_use":
                 continue
@@ -105,6 +150,25 @@ def agent_loop(messages: list):
                 })
                 continue
 
+            # ``compact`` has no handler: it rewrites the conversation itself,
+            # so it cannot be dispatched like a normal tool. After it runs the
+            # turn ends and the loop restarts on the condensed history.
+            if block.name == "compact":
+                try:
+                    messages[:] = compact_history(messages)
+                except Exception as exc:
+                    output = f"Compaction failed: {exc}"
+                    print(f"\033[31m[compact] {exc}\033[0m")
+                    trigger_hooks("PostToolUse", block, output)
+                    results.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": output,
+                    })
+                    continue
+                compacted = True
+                break
+
             handler = TOOL_HANDLERS.get(block.name)
             output = handler(**block.input) if handler else f"Unknown: {block.name}"
 
@@ -119,5 +183,16 @@ def agent_loop(messages: list):
             })
 
         rounds_since_todo = 0 if used_todo else rounds_since_todo + 1
+
+        if compacted:
+            # The summary replaced the assistant message that carried this
+            # tool_use, so a tool_result now would point at nothing. Note it in
+            # the summary message itself and restart on the condensed history.
+            note = "[Compacted. History summarized.]"
+            if messages and messages[-1].get("role") == "user" and isinstance(messages[-1].get("content"), str):
+                messages[-1]["content"] += f"\n\n{note}"
+            else:
+                messages.append({"role": "user", "content": note})
+            continue
 
         messages.append({"role": "user", "content": results})

@@ -138,4 +138,14 @@ TASK_TOOL: ToolParam = {
     },
 }
 
-TOOLS: list[ToolParam] = [*BASE_TOOLS, TASK_TOOL]
+COMPACT_TOOL: ToolParam = {
+    "name": "compact",
+    "description": (
+        "Summarize the conversation so far and continue from the summary. Call "
+        "it when the task is long and old detail is no longer needed. The full "
+        "transcript is archived before the summary replaces it."
+    ),
+    "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
+}
+
+TOOLS: list[ToolParam] = [*BASE_TOOLS, TASK_TOOL, COMPACT_TOOL]
