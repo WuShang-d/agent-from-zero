@@ -27,8 +27,12 @@ agent-from-zero/
 ├── agent/
 │   └── README.md    # Agent 循环、模型交互与上下文的职责说明
 ├── environment/
+│   ├── state.py     # 工作目录状态、路径解析与 change_workdir
+│   ├── operations.py # Shell、文件读写和 glob 的实际执行
 │   └── README.md    # Shell、文件系统等实际操作的职责说明
 ├── tools/
+│   ├── tools.py     # 工具定义与注册
+│   ├── run_tools.py # 工具名到 environment 操作的绑定
 │   └── README.md    # 工具定义、注册与分发的职责说明
 ├── tests/
 │   └── README.md    # 测试范围与编写方式
@@ -40,7 +44,7 @@ agent-from-zero/
 
 `main.py` 目前只使用 Python 内置功能，项目没有运行时依赖。
 
-各目录目前只有职责说明，尚未实现对应功能。后续按 `main → agent → tools → environment` 的方向组织调用：入口启动 Agent，Agent 发起工具调用，工具层将调用交给环境层执行并返回结果。`tests/` 验证这些模块的行为，业务代码不依赖测试代码。
+各目录按 `main → agent → tools → environment` 的方向组织调用：入口启动 Agent，Agent 发起工具调用，工具层把调用交给环境层执行并返回结果。工作目录等执行状态由 `environment/` 持有，`tools/` 只做定义与分发。`tests/` 验证这些模块的行为，业务代码不依赖测试代码。
 
 配置随实际需求添加到 `config.py`。目录中的 README 说明了适合放入的代码；实现时只添加当下需要的模块。
 

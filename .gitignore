@@ -4,3 +4,4 @@ __pycache__/
 /AGENTS.md
 .env
 .DS_Store
+.agent_state.json

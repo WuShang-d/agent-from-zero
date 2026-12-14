@@ -10,4 +10,9 @@
 
 这些能力由 `tools/` 调用。环境层不依赖 `agent/` 或 `tools/`，也不处理模型消息、工具描述或对话历史。例如，“执行一条命令”属于这里，“让模型知道这个工具接受哪些参数”属于 `tools/`。
 
-当前只有本说明，尚未实现任何执行能力。
+## 实现
+
+- `state.py`：工作目录状态。`STATE.env_workdir` 是 shell 的 cwd 和文件工具的根目录，`change_workdir()` 移动它并写入 `.agent_state.json`，重启后仍生效；`STATE.tools_workdir` 固定为工具包位置，不随 `cd` 变化。`resolve_env_path()` 负责把路径限制在 env workdir 内。
+- `operations.py`：`run_bash()`、`read_file()`、`write_file()`、`edit_file()`、`glob_files()` 的实际执行，包含超时、危险命令拦截和路径逃逸检查。
+
+`tools/` 只把工具名绑定到这些函数，不再持有工作目录或执行逻辑。

@@ -14,6 +14,10 @@ from anthropic import Anthropic
 from dotenv import load_dotenv
 from pathlib import Path
 
+from agent.permission import check_permission
+from environment import workdir
+from tools.tools import TOOLS, TOOL_HANDLERS
+
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(ROOT_DIR / ".env", override=True)
@@ -23,9 +27,7 @@ if os.getenv("ANTHROPIC_BASE_URL"):
 
 client = Anthropic(base_url=os.getenv("ANTHROPIC_BASE_URL"))
 MODEL = os.environ["MODEL_ID"]
-SYSTEM = f"You are a coding agent at {os.getcwd()}. Use tools to solve tasks."
-
-from tools.tools import TOOLS, TOOL_HANDLERS
+SYSTEM = f"You are a coding agent at {workdir()}. Use tools to solve tasks."
 
 def agent_loop(messages: list):
     while True:
@@ -63,8 +65,11 @@ def agent_loop(messages: list):
         for block in response.content:
             if block.type == "tool_use":
                 print(f"\033[33m> {block.name}\033[0m")
-                handler = TOOL_HANDLERS.get(block.name)
-                output = handler(**block.input) if handler else f"Unknown: {block.name}"
+                if not check_permission(block):
+                    output = "Permission denied."
+                else:
+                    handler = TOOL_HANDLERS.get(block.name)
+                    output = handler(**block.input) if handler else f"Unknown: {block.name}"
                 results.append({
                     "type": "tool_result", 
                     "tool_use_id": block.id,

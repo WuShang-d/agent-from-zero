@@ -10,4 +10,11 @@
 
 Agent 通过 `tools/` 调用工具；Shell 和文件读写的实际操作放在 `environment/`。命令行输入输出和程序启动放在根目录的 `main.py`。
 
-当前只有本说明。后续按实际功能添加 Python 文件，不预先建立通用基类或复杂的模块层级。
+## 实现
+
+- `agent.py`：`agent_loop()` 负责模型流式输出、收集 `tool_use` 块、执行工具并回填 `tool_result`。
+- `permission.py`：工具执行前的三道闸门。`check_deny_list()` 硬拒绝灾难性命令；`PERMISSION_RULES` + `check_rules()` 判断哪些调用需要询问用户；`ask_user()` 暂停等待 y/N；`check_permission(block)` 把它们串起来，返回 `False` 时以 `Permission denied.` 作为工具结果回填。
+
+闸门位于 `agent_loop` 中 `TOOL_HANDLERS[block.name](**block.input)` 之前。字符串匹配不是可靠的安全边界，命令变体和 shell 展开可以绕过，这里展示的是机制而非沙箱。
+
+后续按实际功能添加 Python 文件，不预先建立通用基类或复杂的模块层级。
