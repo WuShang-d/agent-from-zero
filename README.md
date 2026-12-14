@@ -25,10 +25,14 @@ uv run python main.py
 ```text
 agent-from-zero/
 ├── agent/
+│   ├── agent.py     # Agent 循环与模型交互
+│   ├── permission.py # 权限闸门
+│   ├── hooks.py     # 默认 hook 实现
 │   └── README.md    # Agent 循环、模型交互与上下文的职责说明
 ├── environment/
 │   ├── state.py     # 工作目录状态、路径解析与 change_workdir
 │   ├── operations.py # Shell、文件读写和 glob 的实际执行
+│   ├── hook.py      # hook 注册表（事件 → 回调列表）
 │   └── README.md    # Shell、文件系统等实际操作的职责说明
 ├── tools/
 │   ├── tools.py     # 工具定义与注册

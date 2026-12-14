@@ -67,19 +67,27 @@ def ask_user(tool_name: str, args: dict, reason: str) -> str:
     return "allow" if choice in ("y", "yes") else "deny"
 
 
-def check_permission(block) -> bool:
-    """Gate 1 + 2 + 3 for one tool_use block."""
+def permission_reason(block) -> str | None:
+    """Run gate 1 + 2 + 3 for one tool_use block.
+
+    Returns the reason the call must be denied, or ``None`` when it may run.
+    """
     # Gate 1: hard deny.
     if block.name == "bash":
         reason = check_deny_list(block.input.get("command", ""))
         if reason:
             print(f"\n⛔ {reason}")
-            return False
+            return reason
 
     # Gate 2 + 3: rule match -> user approval.
     reason = check_rules(block.name, block.input)
     if reason:
         if ask_user(block.name, block.input, reason) == "deny":
-            return False
+            return "Permission denied by user"
 
-    return True
+    return None
+
+
+def check_permission(block) -> bool:
+    """Boolean form of :func:`permission_reason`."""
+    return permission_reason(block) is None

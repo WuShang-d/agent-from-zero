@@ -14,8 +14,9 @@ from anthropic import Anthropic
 from dotenv import load_dotenv
 from pathlib import Path
 
-from agent.permission import check_permission
+from agent.hooks import register_default_hooks
 from environment import workdir
+from environment.hook import trigger_hooks
 from tools.tools import TOOLS, TOOL_HANDLERS
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -28,6 +29,8 @@ if os.getenv("ANTHROPIC_BASE_URL"):
 client = Anthropic(base_url=os.getenv("ANTHROPIC_BASE_URL"))
 MODEL = os.environ["MODEL_ID"]
 SYSTEM = f"You are a coding agent at {workdir()}. Use tools to solve tasks."
+
+register_default_hooks()
 
 def agent_loop(messages: list):
     while True:
@@ -59,21 +62,36 @@ def agent_loop(messages: list):
         messages.append({"role": "assistant", "content": response.content})
         
         if response.stop_reason != "tool_use":
+            force = trigger_hooks("Stop", messages)
+            if force:
+                messages.append({"role": "user", "content": str(force)})
+                continue
             return
-        
+
         results = []
         for block in response.content:
-            if block.type == "tool_use":
-                print(f"\033[33m> {block.name}\033[0m")
-                if not check_permission(block):
-                    output = "Permission denied."
-                else:
-                    handler = TOOL_HANDLERS.get(block.name)
-                    output = handler(**block.input) if handler else f"Unknown: {block.name}"
+            if block.type != "tool_use":
+                continue
+
+            print(f"\033[33m> {block.name}\033[0m")
+
+            blocked = trigger_hooks("PreToolUse", block)
+            if blocked is not None:
                 results.append({
-                    "type": "tool_result", 
+                    "type": "tool_result",
                     "tool_use_id": block.id,
-                    "content": output,
+                    "content": str(blocked),
                 })
-        
+                continue
+
+            handler = TOOL_HANDLERS.get(block.name)
+            output = handler(**block.input) if handler else f"Unknown: {block.name}"
+
+            trigger_hooks("PostToolUse", block, output)
+            results.append({
+                "type": "tool_result",
+                "tool_use_id": block.id,
+                "content": output,
+            })
+
         messages.append({"role": "user", "content": results})
