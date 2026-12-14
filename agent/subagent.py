@@ -18,13 +18,14 @@ from __future__ import annotations
 from agent import llm
 from environment import workdir
 from environment.hook import trigger_hooks
+from tools.skills import list_skills
 from tools.tools import BASE_HANDLERS, BASE_TOOLS
 
 MAX_ROUNDS = 30
 
 # Left out on purpose, because both mutate state the parent owns: the task list
 # (``CURRENT_TODOS``) and the working directory would be overwritten by a child.
-SUB_TOOL_NAMES = {"bash", "read_file", "write_file", "edit_file", "glob"}
+SUB_TOOL_NAMES = {"bash", "read_file", "write_file", "edit_file", "glob", "load_skill"}
 
 SUB_TOOLS = [tool for tool in BASE_TOOLS if tool["name"] in SUB_TOOL_NAMES]
 SUB_HANDLERS = {name: BASE_HANDLERS[name] for name in SUB_TOOL_NAMES}
@@ -34,7 +35,9 @@ SUB_SYSTEM = (
     "Complete the task you were given directly, using the available tools. "
     "You cannot delegate to another agent. "
     "When you are done, reply with the conclusion only: what you found or "
-    "changed, and anything the caller needs to know. Keep it short."
+    "changed, and anything the caller needs to know. Keep it short.\n"
+    + (f"Skills available:\n{list_skills()}\n" if list_skills() else "")
+    + "Call load_skill with a skill name to read its full instructions."
 )
 
 

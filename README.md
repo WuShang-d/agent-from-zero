@@ -36,10 +36,17 @@ agent-from-zero/
 │   ├── operations.py # Shell、文件读写和 glob 的实际执行
 │   ├── hook.py      # hook 注册表（事件 → 回调列表）
 │   └── README.md    # Shell、文件系统等实际操作的职责说明
+├── skills/
+│   ├── agent-builder/SKILL.md  # 技能：SKILL.md + YAML frontmatter
+│   ├── code-review/SKILL.md
+│   ├── mcp-builder/SKILL.md
+│   ├── pdf/SKILL.md
+│   └── README.md    # 技能目录格式与两级加载机制的说明
 ├── tools/
 │   ├── tools.py     # 工具定义与注册（含 task）
 │   ├── run_tools.py # 工具名到 environment 操作的绑定
 │   ├── todo.py      # todo_write 任务列表工具
+│   ├── skills.py    # 技能扫描、注册表与 load_skill
 │   └── README.md    # 工具定义、注册与分发的职责说明
 ├── tests/
 │   └── README.md    # 测试范围与编写方式

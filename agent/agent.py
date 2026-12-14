@@ -13,9 +13,23 @@ from agent.llm import MODEL, client
 from agent.subagent import spawn_subagent
 from environment import workdir
 from environment.hook import trigger_hooks
+from tools.skills import list_skills
 from tools.tools import TOOLS, TOOL_HANDLERS
 
-SYSTEM = f"You are a coding agent at {workdir()}. Use tools to solve tasks."
+
+def build_system() -> str:
+    """System prompt with the skill catalog: names and descriptions only."""
+    catalog = list_skills()
+    skills = f"Skills available:\n{catalog}\n" if catalog else "No skills available.\n"
+    return (
+        f"You are a coding agent at {workdir()}. Use tools to solve tasks.\n"
+        f"{skills}"
+        "Call load_skill with a skill name to read its full instructions "
+        "before using it."
+    )
+
+
+SYSTEM = build_system()
 
 # ``task`` is bound here, not in ``tools/``: its handler runs a nested agent
 # loop, and only the agent layer may depend on the model client.

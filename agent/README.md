@@ -15,6 +15,7 @@ Agent 通过 `tools/` 调用工具；Shell 和文件读写的实际操作放在 
 - `agent.py`：`agent_loop()` 负责模型流式输出、收集 `tool_use` 块、执行工具并回填 `tool_result`。
 
   循环内还带一个教学版的 **nag reminder**：`rounds_since_todo` 统计连续多少轮没有调用 `todo_write`，达到 `NAG_AFTER_ROUNDS`（3）时，在下一次模型调用前追加一条 `{"role": "user", "content": "<reminder>Update your todos.</reminder>"}` 并清零。真实的 Claude Code 没有固定轮数逻辑，这里只为演示机制。
+- `build_system()`：把 `list_skills()` 生成的技能目录拼进 `SYSTEM`。目录只有名字和一句话描述，全文等模型调 `load_skill` 时才进上下文。
 - `llm.py`：`client` 与 `MODEL`。放在独立模块里，主循环和子 Agent 共用同一份配置，同时避免 `agent/subagent.py` 反向导入 `agent/agent.py` 造成循环导入。
 - `subagent.py`：`task` 工具的实现。`spawn_subagent()` 用 `description` 构造全新的 `messages[]`，跑最多 `MAX_ROUNDS`（30）轮 `client.messages.create()`，只把最后一轮的文本块经 `extract_text()` 拼成结论返回。`SUB_TOOLS` 从 `BASE_TOOLS` 中筛出 bash、read_file、write_file、edit_file、glob 五个工具。`task` 不在其中，所以子 Agent 不能再委派；`todo_write` 和 `change_workdir` 也不在其中，因为 `CURRENT_TODOS` 和主 Agent 的工作目录都属于进程级状态，被子 Agent 覆盖会打断主循环。子 Agent 仍然走同一套 `PreToolUse` / `PostToolUse`——上下文隔离不等于权限隔离。
 

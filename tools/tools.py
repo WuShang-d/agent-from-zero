@@ -19,7 +19,29 @@ from tools.run_tools import (
     run_read,
     run_write,
 )
+from tools.skills import load_skill
 from tools.todo import run_todo_write
+
+# Skills are cheap knowledge, not extra capability, so ``load_skill`` belongs to
+# the shared set: a subagent that cannot spawn children still needs the guidance.
+LOAD_SKILL_TOOL: ToolParam = {
+    "name": "load_skill",
+    "description": (
+        "Load the full instructions of a skill listed in the system prompt. "
+        "Call it when a task matches a skill description, then follow what it says."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "name": {
+                "type": "string",
+                "description": "Skill name exactly as listed in the catalog.",
+            }
+        },
+        "required": ["name"],
+        "additionalProperties": False,
+    },
+}
 
 BASE_TOOLS: list[ToolParam] = [
     {"name": "bash", "description": "Run a shell command.",
@@ -82,12 +104,13 @@ BASE_TOOLS: list[ToolParam] = [
             "additionalProperties": False,
         },
     },
+    LOAD_SKILL_TOOL,
 ]
 
 BASE_HANDLERS = {
     "bash": run_bash, "read_file": run_read, "write_file": run_write,
     "edit_file": run_edit, "glob": run_glob, "change_workdir": run_change_workdir,
-    "todo_write": run_todo_write,
+    "todo_write": run_todo_write, "load_skill": load_skill,
 }
 
 # A copy, not the same object: the agent layer adds ``task`` to the model-facing
