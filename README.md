@@ -37,6 +37,7 @@ agent-from-zero/
 ├── tools/
 │   ├── tools.py     # 工具定义与注册
 │   ├── run_tools.py # 工具名到 environment 操作的绑定
+│   ├── todo.py      # todo_write 任务列表工具
 │   └── README.md    # 工具定义、注册与分发的职责说明
 ├── tests/
 │   └── README.md    # 测试范围与编写方式

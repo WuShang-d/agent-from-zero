@@ -14,5 +14,8 @@
 
 - `tools.py`：`TOOLS` 是发给模型的工具定义，`TOOL_HANDLERS` 把工具名映射到处理函数。
 - `run_tools.py`：只做绑定，把工具名指向 `environment/` 中的操作函数（如 `run_read → environment.read_file`），不包含执行逻辑，也不持有工作目录。
+- `todo.py`：`todo_write` 工具。`CURRENT_TODOS` 保存当前会话的任务列表（仅进程内存，不落盘），`run_todo_write()` 接收完整列表并打印带状态图标的进度。它不给 Agent 增加执行能力，增加的是规划能力。
+
+`todo_write` 不访问 `environment/`：它管理的是模型自己的计划，不是环境状态。
 
 等有实际需求时再扩展，不预先建立插件系统或工具基类。

@@ -32,8 +32,23 @@ SYSTEM = f"You are a coding agent at {workdir()}. Use tools to solve tasks."
 
 register_default_hooks()
 
+# Teaching aid, not part of the real Claude Code: after this many rounds in a
+# row without a todo_write call, nudge the model to update its task list.
+NAG_AFTER_ROUNDS = 3
+rounds_since_todo = 0
+
+
 def agent_loop(messages: list):
+    global rounds_since_todo
+
     while True:
+        if rounds_since_todo >= NAG_AFTER_ROUNDS and messages:
+            messages.append({
+                "role": "user",
+                "content": "<reminder>Update your todos.</reminder>",
+            })
+            rounds_since_todo = 0
+
         with client.messages.stream(
             model=MODEL,
             system=SYSTEM,
@@ -69,6 +84,7 @@ def agent_loop(messages: list):
             return
 
         results = []
+        used_todo = False
         for block in response.content:
             if block.type != "tool_use":
                 continue
@@ -87,11 +103,16 @@ def agent_loop(messages: list):
             handler = TOOL_HANDLERS.get(block.name)
             output = handler(**block.input) if handler else f"Unknown: {block.name}"
 
+            if block.name == "todo_write":
+                used_todo = True
+
             trigger_hooks("PostToolUse", block, output)
             results.append({
                 "type": "tool_result",
                 "tool_use_id": block.id,
                 "content": output,
             })
+
+        rounds_since_todo = 0 if used_todo else rounds_since_todo + 1
 
         messages.append({"role": "user", "content": results})

@@ -8,6 +8,7 @@ from tools.run_tools import (
     run_read,
     run_write,
 )
+from tools.todo import run_todo_write
 
 TOOLS: list[ToolParam] = [
     {"name": "bash", "description": "Run a shell command.",
@@ -37,10 +38,43 @@ TOOLS: list[ToolParam] = [
             "required": ["path"],
             "additionalProperties": False
         }
-    }
+    },
+    {
+        "name": "todo_write",
+        "description": (
+            "Create and manage a task list for the current session. Send the "
+            "full list each time, with exactly one task in_progress while "
+            "working and completed as soon as a task is done. Use it to plan "
+            "multi-step work and to show progress."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "todos": {
+                    "type": "array",
+                    "description": "The complete task list, in order.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "content": {"type": "string", "description": "Task description."},
+                            "status": {
+                                "type": "string",
+                                "enum": ["pending", "in_progress", "completed"],
+                            },
+                        },
+                        "required": ["content", "status"],
+                        "additionalProperties": False,
+                    },
+                }
+            },
+            "required": ["todos"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 TOOL_HANDLERS = {
     "bash": run_bash, "read_file": run_read, "write_file": run_write,
     "edit_file": run_edit, "glob": run_glob, "change_workdir": run_change_workdir,
+    "todo_write": run_todo_write,
 }

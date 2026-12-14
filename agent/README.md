@@ -13,6 +13,8 @@ Agent 通过 `tools/` 调用工具；Shell 和文件读写的实际操作放在 
 ## 实现
 
 - `agent.py`：`agent_loop()` 负责模型流式输出、收集 `tool_use` 块、执行工具并回填 `tool_result`。
+
+  循环内还带一个教学版的 **nag reminder**：`rounds_since_todo` 统计连续多少轮没有调用 `todo_write`，达到 `NAG_AFTER_ROUNDS`（3）时，在下一次模型调用前追加一条 `{"role": "user", "content": "<reminder>Update your todos.</reminder>"}` 并清零。真实的 Claude Code 没有固定轮数逻辑，这里只为演示机制。
 - `permission.py`：工具执行前的三道闸门。`check_deny_list()` 硬拒绝灾难性命令；`PERMISSION_RULES` + `check_rules()` 判断哪些调用需要询问用户；`ask_user()` 暂停等待 y/N；`permission_reason(block)` 返回拒绝原因或 `None`，`check_permission(block)` 是它的布尔形式。
 
 字符串匹配不是可靠的安全边界，命令变体和 shell 展开可以绕过，这里展示的是机制而非沙箱。
